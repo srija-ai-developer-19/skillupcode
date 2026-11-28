@@ -1,8 +1,9 @@
-import streamlit as st
+ import streamlit as st
+import urllib.parse
 
 st.set_page_config(page_title="SkillUp Code", page_icon="💻", layout="centered")
 
-# --- RED THEME DESIGN ---
+# --- RED THEME ---
 st.markdown("""
 <style>
     .main { background-color: #fff5f5; }
@@ -23,6 +24,7 @@ st.markdown("""
         padding: 15px;
         border-radius: 12px;
         font-family: monospace;
+        overflow-x: auto;
     }
     div.stButton > button {
         background-color: #dc2626;
@@ -34,94 +36,67 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-# --- SESSION ---
+# --- PERMANENT LOGIN SYSTEM ---
+# Login ayithe URL lo save avuthundi, app close chesina malli open chesina login lo ne untav
+params = st.query_params
+
 if 'logged_in' not in st.session_state:
-    st.session_state.logged_in = False
+    if "email" in params and "name" in params:
+        st.session_state.logged_in = True
+        st.session_state.name = params["name"]
+        st.session_state.email = params["email"]
+        st.session_state.lang = params.get("lang", "Telugu + English")
+    else:
+        st.session_state.logged_in = False
+
 if 'name' not in st.session_state:
     st.session_state.name = ""
+if 'email' not in st.session_state:
+    st.session_state.email = ""
+if 'lang' not in st.session_state:
+    st.session_state.lang = "Telugu + English"
+if 'messages' not in st.session_state:
+    st.session_state.messages = []
+if 'progress' not in st.session_state:
+    st.session_state.progress = 60
 
-# --- SIGNUP / LOGIN PAGE ---
-if not st.session_state.logged_in:
-    st.markdown('<div class="card" style="text-align:center;">', unsafe_allow_html=True)
-    st.markdown('<div style="font-size:50px;">💻</div>', unsafe_allow_html=True)
-    st.markdown('<h1 class="red-title">SkillUp Code</h1>', unsafe_allow_html=True)
-    st.write("Learn. Code. Grow. - Anni Languages Oke Chota")
-    st.markdown('</div>', unsafe_allow_html=True)
+def do_login(name, email, lang):
+    st.session_state.logged_in = True
+    st.session_state.name = name
+    st.session_state.email = email
+    st.session_state.lang = lang
+    # Permanent ga unchadaniki URL lo pettu
+    st.query_params["name"] = name
+    st.query_params["email"] = email
+    st.query_params["lang"] = lang
 
-    st.markdown('<div class="card">', unsafe_allow_html=True)
-    st.subheader("Create Account - "Please Signup")
-    name = st.text_input("Full Name - Peru")
-    email = st.text_input("Email")
-    password = st.text_input("Password", type="password")
-    lang = st.selectbox("Language", ["Telugu + English", "English Only"])
+def do_logout():
+    st.session_state.logged_in = False
+    st.session_state.name = ""
+    st.session_state.email = ""
+    st.session_state.messages = []
+    st.query_params.clear()
+
+# --- AI TUTOR BRAIN - STEP BY STEP ---
+def get_tutor_reply(user_text, user_lang_pref):
+    text = user_text.lower().strip()
     
-    if st.button("Create Account -"Please Join"):
-        if name and email and password:
-            st.session_state.logged_in = True
-            st.session_state.name = name
-            st.rerun()
-        else:
-            st.error("Please fill up all details!")
-    st.markdown('</div>', unsafe_allow_html=True)
-    
-    st.info("Already Do you have account? Please fill the above details and click login button.")
+    # Language detect cheyyi - nuvvu Telugu lo adigithe Telugu+English, English lo adigithe English
+    is_telugu_input = any(word in text for word in ["enti", "ela", "cheppu", "kavali", "ela cheyyali", "ante", "emiti", "ela chestaru"])
+    use_telugu = (user_lang_pref == "Telugu + English") or is_telugu_input
 
-# --- HOME PAGE - NUVVU PAMPINA IMAGE LAANE ---
-else:
-    # Top Bar
-    col1, col2 = st.columns([3,1])
-    with col1:
-        st.markdown(f"### Welcome, {st.session_state.name} 🙏")
-        st.write("AI Coding Tutor")
-    with col2:
-        if st.button("Logout"):
-            st.session_state.logged_in = False
-            st.rerun()
+    def t(en, te):
+        return te if use_telugu else en
 
-    # Today's Progress
-    st.markdown('<div class="card">', unsafe_allow_html=True)
-    st.markdown('<span class="progress-text">Today\'s Progress</span> &nbsp; <span style="float:right; font-weight:bold;">60%</span>', unsafe_allow_html=True)
-    st.progress(60)
-    st.markdown('</div>', unsafe_allow_html=True)
+    if "variable" in text:
+        return t(
+            """**What is a Variable? - Step by Step**
 
-    # Today's Lesson
-    st.markdown('<div class="card">', unsafe_allow_html=True)
-    st.subheader("📘 Today's Lesson: Python Variables")
-    st.write("Variable ante oka box laaga baabu. Daanilo value store chestham baabu.")
-    
-    st.markdown("""
-    <div class="code-box">
-    name = "Rahul"<br>
-    age = 20<br>
-    print(name, age)
-    </div>
-    """, unsafe_allow_html=True)
-    
-    st.write("**Line by line ardham chesukundham baabu:**")
-    st.write("**Line 1:** `name = \"Rahul\"` - name ane variable lo Rahul ani pettamu baabu")
-    st.write("**Line 2:** `age = 20` - age ane variable lo 20 ani pettamu baabu")
-    st.write("**Line 3:** `print(name, age)` - screen meeda chupinchu baabu")
-    st.markdown('</div>', unsafe_allow_html=True)
+**Step 1: Meaning**
+A variable is a box with a name. You store a value in it.
 
-    # Try Yourself
-    st.markdown('<div class="card">', unsafe_allow_html=True)
-    st.subheader("✍️ Try Yourself baabu")
-    user_code = st.text_area("Ikkada code rasi chudu baabu", "x = 10\ny = 20\nprint(x + y)", height=100)
-    if st.button("▶️ Run Code"):
-        st.success("Output: 30 - Correct baabu! Super!")
-        st.balloons()
-    st.markdown('</div>', unsafe_allow_html=True)
-
-    # Bottom Menu
-    st.markdown("---")
-    m1, m2, m3, m4 = st.columns(4)
-    with m1:
-        st.button("📘 Lesson")
-    with m2:
-        st.button("✍️ Practice")
-    with m3:
-        st.button("🧪 Quiz")
-    with m4:
-        st.button("👤 Profile")
-
-    st.caption("SkillUp Code - Learn. Code. Grow.")
+**Step 2: Example**
+```python
+name = "Rahul"
+age = 20
+print(name, age)
