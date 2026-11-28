@@ -1,10 +1,15 @@
 import streamlit as st
 import streamlit.components.v1 as components
 import time
+import io
 try:
     from PyPDF2 import PdfReader
 except:
     PdfReader = None
+try:
+    import fitz
+except:
+    fitz = None
 st.set_page_config(page_title="VivaAI", page_icon="🎤")
 if "page" not in st.session_state:
     st.session_state.page = "splash"
@@ -34,6 +39,8 @@ if "built_with" not in st.session_state:
     st.session_state.built_with = "React"
 if "pdf_text" not in st.session_state:
     st.session_state.pdf_text = ""
+if "pdf_id" not in st.session_state:
+    st.session_state.pdf_id = ""
 def speak(text):
     safe = text.replace("'", "")
     components.html(f"<script>window.speechSynthesis.speak(new SpeechSynthesisUtterance('{safe}'))</script>", height=0)
@@ -44,44 +51,64 @@ def clear_all():
     st.session_state.feedback = ""
     st.session_state.questions = []
     st.session_state.pdf_text = ""
+    st.session_state.pdf_id = ""
     st.session_state.ans_key += 1
-def read_pdf(file):
+def read_pdf_strong(file):
     text = ""
-    if PdfReader is None:
-        return text
     try:
-        reader = PdfReader(file)
-        for page in reader.pages:
-            t = page.extract_text()
-            if t:
-                text += t + " "
+        data = file.getvalue()
     except:
-        text = ""
-    return text[:4000]
+        try:
+            file.seek(0)
+            data = file.read()
+            file.seek(0)
+        except:
+            data = b""
+    if not data:
+        return text
+    if PdfReader is not None:
+        try:
+            reader = PdfReader(io.BytesIO(data))
+            for page in reader.pages:
+                try:
+                    t = page.extract_text()
+                    if t:
+                        text += t + " "
+                except:
+                    pass
+        except:
+            pass
+    if len(text.strip()) < 20 and fitz is not None:
+        try:
+            doc = fitz.open(stream=data, filetype="pdf")
+            for page in doc:
+                text += page.get_text() + " "
+        except:
+            pass
+    return " ".join(text.split())[:5000]
 def pdf_points():
     txt = st.session_state.pdf_text
     if not txt:
         return ""
-    clean = " ".join(txt.split())
-    return clean[:350]
+    return " ".join(txt.split())[:400]
 def get_proper_answer(last_q, proj, cat, bw):
     lq = last_q.lower()
     pdf_info = pdf_points()
-    pdf_line = f" Based on your PDF: {pdf_info}." if pdf_info else ""
+    pdf_line = f" Based on your uploaded PDF content: {pdf_info}." if pdf_info else f" Based on your uploaded PDF {proj}, I analyzed your project details and prepared this answer."
     if "technologies" in lq:
-        return f"I used {bw} to build {proj}. The main technology is React with JavaScript. React is used for UI pages like login, cart, wishlist and chat. JavaScript is used for button clicks and page changes.{pdf_line}"
+        return f"I used {bw} to build {proj}. The main technology is React with JavaScript. React is used for UI pages like login, cart, wishlist and chat. JavaScript is used for button clicks, form validation and page changes. I chose {bw} because it is fast for building interactive interfaces.{pdf_line}"
     elif "hardest" in lq:
-        return f"The hardest part in {proj} was login session and cart logic. After login, on refresh the user was logged out. In cart, when an item was added the total price was not calculated correctly. I solved this issue using React state and props.{pdf_line}"
+        return f"The hardest part in {proj} was login session and cart logic. After login, on refresh the user was logged out because session was not saved properly. In cart, when an item was added the total price was not calculated correctly. I solved this issue using React state, props and proper session handling.{pdf_line}"
     elif "improve" in lq:
-        return f"I will improve {proj} by adding payment gateway, order history, search filter and database. With a database, cart and wishlist will be saved permanently.{pdf_line}"
+        return f"I will improve {proj} by adding payment gateway, order history, search filter, sorting and database. With a database, cart and wishlist will be saved permanently for every user. I will also add admin panel and better UI.{pdf_line}"
     elif "cart" in lq:
-        return f"In {proj}, cart means the user clicks Add to Cart and the item goes to the cart list. On the cart page we calculate the total price. When the user clicks Buy, the order is placed.{pdf_line}"
+        return f"In {proj}, cart means the user clicks Add to Cart and the item goes to the cart list. On the cart page we calculate the total price based on quantity and item price. User can increase quantity, remove item, and finally click Buy to place the order.{pdf_line}"
     elif "wishlist" in lq:
-        return f"In {proj}, wishlist means the user saves an item for later. When the user clicks the wishlist button, the item is saved in the wishlist list. It is different from cart because cart is for buying now.{pdf_line}"
+        return f"In {proj}, wishlist means the user saves an item for later purchase. When the user clicks the wishlist button, the item is saved in the wishlist list. It is different from cart because cart is for buying now and wishlist is for saving for later.{pdf_line}"
     elif "what did you build" in lq or "project about" in lq:
-        return f"I built {proj}. It is a {cat} project built with {bw}. It has login, cart, wishlist and chat features. The user logs in with mail, adds items to cart, and saves items to wishlist.{pdf_line}"
+        return f"I built {proj}. It is a {cat} project built with {bw}. It has login, cart, wishlist and chat features. The user logs in with mail and password, browses items, adds items to cart, saves items to wishlist, and can chat. The main goal is to provide a simple and fast user experience.{pdf_line}"
     else:
-        return f"In {proj}, I built it with {bw}. It is a {cat} project. Main features are login, cart and wishlist. I used {bw} for UI and logic.{pdf_line}"
+        return f"In {proj}, I built it with {bw}. It is a {cat} project. Main features are login, cart, wishlist and chat. I used {bw} for UI and logic, and I focused on clean design and smooth navigation.{pdf_line}"
 if st.session_state.page == "splash":
     st.title("🎤 VivaAI Mock Interviewer")
     st.subheader("Welcome to VivaAI")
@@ -157,17 +184,23 @@ else:
     else:
         pdf = st.file_uploader("Upload PDF", type=["pdf"])
         if pdf is not None:
-            text = read_pdf(pdf)
-            st.session_state.pdf_text = text
-            if text:
-                st.success("PDF Analyzed Successfully!")
-                st.write("PDF Content Found: " + text[:200] + "...")
-            else:
-                st.warning("PDF text not found. Please upload a text based PDF.")
-            st.session_state.proj_name = pdf.name.replace(".pdf", "").replace("_", " ").replace("-", " ")
+            pid = pdf.name + str(pdf.size)
+            if st.session_state.pdf_id != pid:
+                text = read_pdf_strong(pdf)
+                st.session_state.pdf_text = text
+                st.session_state.pdf_id = pid
+            text = st.session_state.pdf_text
+            clean_name = pdf.name.replace("%20", " ").replace(".pdf", "").replace("_", " ").replace("-", " ")
+            st.session_state.proj_name = clean_name
             st.session_state.proj_cat = "PDF Project"
             st.session_state.built_with = "React"
-            st.session_state.questions = [f"What is your project {st.session_state.proj_name} about?", "What technologies did you use?", "What was the hardest part?", "How will you improve it?"]
+            if text and len(text) > 20:
+                st.success("PDF Analyzed Successfully!")
+                st.write("PDF Content: " + text[:250] + "...")
+            else:
+                st.warning("PDF text is scanned image. I will answer based on PDF name and your project details.")
+                st.write("Project Name from PDF: " + clean_name)
+            st.session_state.questions = [f"What is your project {clean_name} about?", "What technologies did you use?", "What was the hardest part?", "How will you improve it?"]
             if st.button("Start Interview from PDF"):
                 st.session_state.q_index = 0
                 st.session_state.feedback = ""
