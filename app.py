@@ -1,9 +1,8 @@
- import streamlit as st
+import streamlit as st
 import urllib.parse
 
 st.set_page_config(page_title="SkillUp Code", page_icon="💻", layout="centered")
 
-# --- RED THEME ---
 st.markdown("""
 <style>
     .main { background-color: #fff5f5; }
@@ -36,8 +35,6 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-# --- PERMANENT LOGIN SYSTEM ---
-# Login ayithe URL lo save avuthundi, app close chesina malli open chesina login lo ne untav
 params = st.query_params
 
 if 'logged_in' not in st.session_state:
@@ -65,7 +62,6 @@ def do_login(name, email, lang):
     st.session_state.name = name
     st.session_state.email = email
     st.session_state.lang = lang
-    # Permanent ga unchadaniki URL lo pettu
     st.query_params["name"] = name
     st.query_params["email"] = email
     st.query_params["lang"] = lang
@@ -77,23 +73,16 @@ def do_logout():
     st.session_state.messages = []
     st.query_params.clear()
 
-# --- AI TUTOR BRAIN - STEP BY STEP ---
 def get_tutor_reply(user_text, user_lang_pref):
     text = user_text.lower().strip()
-    
-    # Language detect cheyyi - nuvvu Telugu lo adigithe Telugu+English, English lo adigithe English
-    is_telugu_input = any(word in text for word in ["enti", "ela", "cheppu", "kavali", "ela cheyyali", "ante", "emiti", "ela chestaru"])
+    is_telugu_input = any(word in text for word in ["enti", "ela", "cheppu", "kavali", "ante", "emiti"])
     use_telugu = (user_lang_pref == "Telugu + English") or is_telugu_input
 
-    def t(en, te):
-        return te if use_telugu else en
-
     if "variable" in text:
-        return t(
-            """**What is a Variable? - Step by Step**
+        if use_telugu:
+            return """**Variable ante enti? - Step by Step**
 
-**Step 1: Meaning**
-A variable is a box with a name. You store a value in it.
+**Step 1:** Variable ante peru pettina oka box baabu. Daanilo value store chestham baabu.
 
 **Step 2: Example**
 ```python
