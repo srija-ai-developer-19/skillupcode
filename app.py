@@ -1,17 +1,25 @@
 import streamlit as st
+import streamlit.components.v1 as components
 st.set_page_config(page_title="VivaAI", page_icon="🎤")
 if "user" not in st.session_state:
     st.session_state.user = st.query_params.get("user", "")
 if "mail" not in st.session_state:
     st.session_state.mail = st.query_params.get("mail", "")
-if "chat" not in st.session_state:
-    st.session_state.chat = []
+if "history" not in st.session_state:
+    st.session_state.history = []
+if "doubts" not in st.session_state:
+    st.session_state.doubts = []
 if "q_index" not in st.session_state:
     st.session_state.q_index = 0
 if "feedback" not in st.session_state:
     st.session_state.feedback = ""
 if "questions" not in st.session_state:
     st.session_state.questions = []
+if "ans_key" not in st.session_state:
+    st.session_state.ans_key = 0
+def speak(text):
+    js = f"window.speechSynthesis.speak(new SpeechSynthesisUtterance('{text}'))"
+    components.html(f"<script>{js}</script>", height=0)
 if not st.session_state.user:
     st.title("🎤 VivaAI Login")
     name = st.text_input("Enter Your Name")
@@ -35,7 +43,8 @@ else:
     if st.button("Logout"):
         st.session_state.user = ""
         st.session_state.mail = ""
-        st.session_state.chat = []
+        st.session_state.history = []
+        st.session_state.doubts = []
         st.session_state.q_index = 0
         st.session_state.feedback = ""
         st.session_state.questions = []
@@ -48,7 +57,6 @@ else:
         proj = st.text_input("Project Name")
         if proj and proj.lower() == "purpy":
             category = st.selectbox("What is the category of Purpy?", ["Ecommerce", "Chat App", "Food Delivery", "Other"])
-            st.write(f"Category selected: {category}. Interview will start based on {category}.")
         if st.button("Start Interview"):
             if not proj:
                 st.error("Enter project name")
@@ -56,7 +64,7 @@ else:
                 if proj.lower() == "purpy" and category == "Ecommerce":
                     st.session_state.questions = [f"What did you build in {proj}?", "How does cart and wishlist work in your ecommerce?", "What was the hardest part in Purpy?", "How will you improve Purpy?"]
                 elif proj.lower() == "purpy":
-                    st.session_state.questions = [f"What did you build in {proj}?", f"How does chat work in your {category} app?", "What was the hardest part?", "How will you improve it?"]
+                    st.session_state.questions = [f"What did you build in {proj}?", "What was the hardest part?", "How will you improve it?"]
                 else:
                     st.session_state.questions = [f"What did you build in {proj}?", "What was the hardest part?", "How will you improve it?"]
                 st.session_state.q_index = 0
@@ -72,62 +80,84 @@ else:
                 st.session_state.feedback = ""
                 st.success("Interview Started from PDF!")
     if st.session_state.questions and st.session_state.q_index < len(st.session_state.questions):
-        st.info(st.session_state.questions[st.session_state.q_index])
+        q = st.session_state.questions[st.session_state.q_index]
+        st.info(q)
         if st.button("🎙️ Speak Question"):
-            st.write("Voice: " + st.session_state.questions[st.session_state.q_index])
-        ans = st.text_input("Your Answer")
+            speak(q)
+            st.write("Speaking: " + q)
+        ans = st.text_input("Your Answer", key=f"ans_{st.session_state.ans_key}")
         if st.button("Submit Answer"):
             if not ans:
                 st.error("Type your answer")
             else:
-                score = min(10, len(ans.split()) * 2)
-                if score >= 8:
-                    st.session_state.feedback = f"Correct! Score: {score}/10. Good answer."
-                elif score >= 4:
-                    st.session_state.feedback = f"Partially Correct. Score: {score}/10. Add more points."
+                low = ans.lower()
+                if "technologies" in q.lower():
+                    if "python" in low or "streamlit" in low or "html" in low:
+                        score = 8
+                    else:
+                        score = 2
+                elif "cart" in q.lower():
+                    if "cart" in low and "add" in low:
+                        score = 8
+                    else:
+                        score = 3
+                elif "wishlist" in q.lower():
+                    if "wishlist" in low or "save" in low:
+                        score = 8
+                    else:
+                        score = 3
                 else:
-                    st.session_state.feedback = f"Wrong / Too Short. Score: {score}/10. Explain more."
-                st.session_state.chat.append((st.session_state.questions[st.session_state.q_index], ans, st.session_state.feedback))
+                    score = min(10, len(ans.split()) * 2)
+                if score >= 8:
+                    fb = f"Correct! Score: {score}/10. Good answer."
+                elif score >= 4:
+                    fb = f"Partially Correct. Score: {score}/10. Add more points."
+                else:
+                    fb = f"Wrong. Score: {score}/10. This answer is not related to this question."
+                st.session_state.feedback = fb
+                st.session_state.history.append((q, ans, fb))
                 st.session_state.q_index += 1
+                st.session_state.ans_key += 1
                 st.rerun()
     if st.session_state.feedback:
         st.success(st.session_state.feedback)
-    st.subheader("Chat Section")
-    for item in st.session_state.chat:
-        if len(item) == 3:
-            st.write(f"AI: {item[0]}")
-            st.write(f"You: {item[1]}")
-            st.write(f"Feedback: {item[2]}")
-        else:
-            st.write(f"You: {item[0]}")
-            st.write(f"AI: {item[1]}")
+    st.subheader("History - Previous Questions")
+    for i, item in enumerate(st.session_state.history):
+        st.write(f"{i+1}. Q: {item[0]}")
+        st.write(f"Your Answer: {item[1]}")
+        st.write(f"Feedback: {item[2]}")
+        st.write("---")
+    st.subheader("Ask Doubt")
     user_msg = st.chat_input("Ask doubt here...")
     if user_msg:
         msg = user_msg.lower()
-        last_q = ""
-        last_a = ""
-        for it in reversed(st.session_state.chat):
-            if len(it) == 3:
-                last_q = it[0]
-                last_a = it[1]
-                break
+        last_q = st.session_state.history[-1][0] if st.session_state.history else "No question yet"
+        last_a = st.session_state.history[-1][1] if st.session_state.history else "No answer yet"
         if "get answer" in msg or "proper answer" in msg or "can i get" in msg or msg.strip() == "answer":
-            reply = f"Proper Answer for '{last_q}' : My project is an ecommerce application built in Python using Streamlit. It has login, cart, wishlist and chat features. Users can login with mail, add items to cart, save to wishlist. My answer was: {last_a}. Ila cheppu interview lo."
-        elif "correct" in msg or "score" in msg or "above" in msg:
-            reply = f"For '{last_q}' : {st.session_state.feedback}. Proper Answer: I built this project using Python and Streamlit. It has login, cart and wishlist. Example: User login chesi cart lo item add chestaru."
+            reply = f"Proper Answer for '{last_q}' : I built this project using Python and Streamlit. It has login, cart, wishlist and chat features. My answer was: {last_a}. In interview, say what you built, how it works, and give one example."
+        elif "correct" in msg or "score" in msg:
+            reply = f"For '{last_q}' : {st.session_state.feedback}. Proper Answer: Explain what you built, how it works, and one example."
         elif "login" in msg:
-            reply = "Login means user enters name, mail, password. We save in session_state and URL so refresh chesina login untundi."
+            reply = "Login means user enters name, mail and password. We save it in session and URL, so refresh will not logout."
         elif "cart" in msg:
-            reply = "Cart means user adds items to list. We store in list and show total price. Example: Add to cart button click cheste item list lo add avuthundi."
+            reply = "Cart means user adds items to a list and can buy later. We store items in a list and show total price."
         elif "wishlist" in msg:
-            reply = "Wishlist means user saves items for later. It is separate from cart. Cart ante konadam, Wishlist ante save cheskovaadam."
+            reply = "Wishlist means user saves items for later. It is different from cart. Cart is for buying now, wishlist is for saving."
         elif "purpy" in msg:
-            reply = "Purpy is your ecommerce project. It has login, cart, wishlist, chat pages. Category Ecommerce."
+            reply = "Purpy is an ecommerce project. It has login, cart, wishlist and chat pages."
         elif "python" in msg:
-            reply = "Python is used for logic, login check, and interview questions logic in this project."
-        elif "project" in msg:
-            reply = f"Your project gurinchi proper answer: What you built, How you built, Why you built. Last question: {last_q}. Nee answer: {last_a}."
+            reply = "Python is used for logic, login check, and interview question logic in this project."
+        elif "technologies" in msg:
+            reply = "Technologies used in this project are Python and Streamlit. Python for logic, Streamlit for UI."
         else:
-            reply = f"Doubt: {user_msg}. Daniki proper answer: {last_q} ki nuvvu cheppina {last_a} correct. Interview lo ila cheppu - I built this using Python, login undi, cart undi, wishlist undi."
-        st.session_state.chat.append((user_msg, reply))
+            reply = f"Answer for your doubt '{user_msg}' : For question '{last_q}', your answer '{last_a}' is saved in History. Proper answer is to explain with example in English."
+        st.session_state.doubts.append((user_msg, reply))
         st.rerun()
+    st.subheader("My Doubts")
+    for i, d in enumerate(st.session_state.doubts):
+        st.write(f"Doubt: {d[0]}")
+        st.write(f"Answer: {d[1]}")
+        if st.button(f"Remove Doubt {i+1}"):
+            st.session_state.doubts.pop(i)
+            st.rerun()
+        st.write("---")
