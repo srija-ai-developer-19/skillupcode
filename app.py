@@ -111,21 +111,23 @@ else:
                 last_q = it[0]
                 last_a = it[1]
                 break
-        if "proper answer" in msg or "above" in msg:
-            reply = f"Proper answer for '{last_q}' : You can say - I built this using Python and Streamlit. I added login, cart, wishlist and chat features. My answer was: {last_a}. This is good, try to add one example."
-        elif "correct" in msg or "score" in msg:
-            reply = f"For your last answer: {st.session_state.feedback}. Proper answer: Explain what you built, how it works, and one example."
+        if "get answer" in msg or "proper answer" in msg or "can i get" in msg or msg.strip() == "answer":
+            reply = f"Proper Answer for '{last_q}' : My project is an ecommerce application built in Python using Streamlit. It has login, cart, wishlist and chat features. Users can login with mail, add items to cart, save to wishlist. My answer was: {last_a}. Ila cheppu interview lo."
+        elif "correct" in msg or "score" in msg or "above" in msg:
+            reply = f"For '{last_q}' : {st.session_state.feedback}. Proper Answer: I built this project using Python and Streamlit. It has login, cart and wishlist. Example: User login chesi cart lo item add chestaru."
         elif "login" in msg:
             reply = "Login means user enters name, mail, password. We save in session_state and URL so refresh chesina login untundi."
         elif "cart" in msg:
-            reply = "Cart means user adds items to list. We store in list and show total price."
+            reply = "Cart means user adds items to list. We store in list and show total price. Example: Add to cart button click cheste item list lo add avuthundi."
         elif "wishlist" in msg:
-            reply = "Wishlist means user saves items for later. It is separate from cart."
+            reply = "Wishlist means user saves items for later. It is separate from cart. Cart ante konadam, Wishlist ante save cheskovaadam."
         elif "purpy" in msg:
-            reply = "Purpy is your ecommerce project. It has login, cart, wishlist, chat pages."
+            reply = "Purpy is your ecommerce project. It has login, cart, wishlist, chat pages. Category Ecommerce."
         elif "python" in msg:
-            reply = "Python is used for logic, login check, and interview questions logic."
+            reply = "Python is used for logic, login check, and interview questions logic in this project."
+        elif "project" in msg:
+            reply = f"Your project gurinchi proper answer: What you built, How you built, Why you built. Last question: {last_q}. Nee answer: {last_a}."
         else:
-            reply = f"Doubt: {user_msg}. Answer: {last_q} ki nuvvu cheppina answer {last_a} correct ga undi. Inka konchem detail ga cheppu."
+            reply = f"Doubt: {user_msg}. Daniki proper answer: {last_q} ki nuvvu cheppina {last_a} correct. Interview lo ila cheppu - I built this using Python, login undi, cart undi, wishlist undi."
         st.session_state.chat.append((user_msg, reply))
         st.rerun()
