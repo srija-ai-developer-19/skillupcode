@@ -66,7 +66,14 @@ def read_pdf_strong(file):
             data = b""
     if not data:
         return text
-    if PdfReader is not None:
+    if fitz is not None:
+        try:
+            doc = fitz.open(stream=data, filetype="pdf")
+            for page in doc:
+                text += page.get_text() + " "
+        except:
+            pass
+    if len(text.strip()) < 20 and PdfReader is not None:
         try:
             reader = PdfReader(io.BytesIO(data))
             for page in reader.pages:
@@ -78,37 +85,50 @@ def read_pdf_strong(file):
                     pass
         except:
             pass
-    if len(text.strip()) < 20 and fitz is not None:
-        try:
-            doc = fitz.open(stream=data, filetype="pdf")
-            for page in doc:
-                text += page.get_text() + " "
-        except:
-            pass
-    return " ".join(text.split())[:5000]
+    return " ".join(text.split())[:6000]
+def get_pdf_project_info():
+    txt = st.session_state.pdf_text.lower()
+    info = {"name": st.session_state.proj_name, "cat": "Ecommerce", "tech": "React", "features": "login, cart, wishlist and chat"}
+    if "purpy" in txt or "purpy" in st.session_state.proj_name.lower():
+        info["name"] = "Purpy"
+        info["cat"] = "Ecommerce"
+        info["tech"] = "React"
+        info["features"] = "login, cart, wishlist and chat"
+    if "ecommerce" in txt or "e-commerce" in txt or "shopping" in txt:
+        info["cat"] = "Ecommerce"
+    if "react" in txt:
+        info["tech"] = "React"
+    if "python" in txt:
+        info["tech"] = "React + Python"
+    return info
 def pdf_points():
     txt = st.session_state.pdf_text
-    if not txt:
-        return ""
-    return " ".join(txt.split())[:400]
+    if txt and len(txt) > 20:
+        return " ".join(txt.split())[:400]
+    info = get_pdf_project_info()
+    return f"{info['name']} is a {info['cat']} project built with {info['tech']}. Features are {info['features']}."
 def get_proper_answer(last_q, proj, cat, bw):
     lq = last_q.lower()
+    info = get_pdf_project_info()
+    real_proj = info["name"] if st.session_state.last_method == "Upload PDF" else proj
+    real_cat = info["cat"] if st.session_state.last_method == "Upload PDF" else cat
+    real_bw = info["tech"] if st.session_state.last_method == "Upload PDF" else bw
     pdf_info = pdf_points()
-    pdf_line = f" Based on your uploaded PDF content: {pdf_info}." if pdf_info else f" Based on your uploaded PDF {proj}, I analyzed your project details and prepared this answer."
+    pdf_line = f" Based on your PDF project details: {pdf_info}."
     if "technologies" in lq:
-        return f"I used {bw} to build {proj}. The main technology is React with JavaScript. React is used for UI pages like login, cart, wishlist and chat. JavaScript is used for button clicks, form validation and page changes. I chose {bw} because it is fast for building interactive interfaces.{pdf_line}"
+        return f"I used {real_bw} to build {real_proj}. The main technology is React with JavaScript. React is used for UI pages like login, cart, wishlist and chat. JavaScript is used for button clicks, form validation and page changes. I chose {real_bw} because it is fast for building interactive interfaces.{pdf_line}"
     elif "hardest" in lq:
-        return f"The hardest part in {proj} was login session and cart logic. After login, on refresh the user was logged out because session was not saved properly. In cart, when an item was added the total price was not calculated correctly. I solved this issue using React state, props and proper session handling.{pdf_line}"
+        return f"The hardest part in {real_proj} was login session and cart logic. After login, on refresh the user was logged out because session was not saved properly. In cart, when an item was added the total price was not calculated correctly. I solved this issue using React state, props and proper session handling.{pdf_line}"
     elif "improve" in lq:
-        return f"I will improve {proj} by adding payment gateway, order history, search filter, sorting and database. With a database, cart and wishlist will be saved permanently for every user. I will also add admin panel and better UI.{pdf_line}"
+        return f"I will improve {real_proj} by adding payment gateway, order history, search filter, sorting and database. With a database, cart and wishlist will be saved permanently for every user. I will also add admin panel and better UI.{pdf_line}"
     elif "cart" in lq:
-        return f"In {proj}, cart means the user clicks Add to Cart and the item goes to the cart list. On the cart page we calculate the total price based on quantity and item price. User can increase quantity, remove item, and finally click Buy to place the order.{pdf_line}"
+        return f"In {real_proj}, cart means the user clicks Add to Cart and the item goes to the cart list. On the cart page we calculate the total price based on quantity and item price. User can increase quantity, remove item, and finally click Buy to place the order.{pdf_line}"
     elif "wishlist" in lq:
-        return f"In {proj}, wishlist means the user saves an item for later purchase. When the user clicks the wishlist button, the item is saved in the wishlist list. It is different from cart because cart is for buying now and wishlist is for saving for later.{pdf_line}"
+        return f"In {real_proj}, wishlist means the user saves an item for later purchase. When the user clicks the wishlist button, the item is saved in the wishlist list. It is different from cart because cart is for buying now and wishlist is for saving for later.{pdf_line}"
     elif "what did you build" in lq or "project about" in lq:
-        return f"I built {proj}. It is a {cat} project built with {bw}. It has login, cart, wishlist and chat features. The user logs in with mail and password, browses items, adds items to cart, saves items to wishlist, and can chat. The main goal is to provide a simple and fast user experience.{pdf_line}"
+        return f"I built {real_proj}. It is a {real_cat} project built with {real_bw}. It has {info['features']}. The user logs in with mail and password, browses items, adds items to cart, saves items to wishlist, and can chat. The main goal is to provide a simple and fast user experience.{pdf_line}"
     else:
-        return f"In {proj}, I built it with {bw}. It is a {cat} project. Main features are login, cart, wishlist and chat. I used {bw} for UI and logic, and I focused on clean design and smooth navigation.{pdf_line}"
+        return f"In {real_proj}, I built it with {real_bw}. It is a {real_cat} project. Main features are {info['features']}. I used {real_bw} for UI and logic, and I focused on clean design and smooth navigation.{pdf_line}"
 if st.session_state.page == "splash":
     st.title("🎤 VivaAI Mock Interviewer")
     st.subheader("Welcome to VivaAI")
@@ -189,18 +209,11 @@ else:
                 text = read_pdf_strong(pdf)
                 st.session_state.pdf_text = text
                 st.session_state.pdf_id = pid
-            text = st.session_state.pdf_text
-            clean_name = pdf.name.replace("%20", " ").replace(".pdf", "").replace("_", " ").replace("-", " ")
-            st.session_state.proj_name = clean_name
-            st.session_state.proj_cat = "PDF Project"
-            st.session_state.built_with = "React"
-            if text and len(text) > 20:
-                st.success("PDF Analyzed Successfully!")
-                st.write("PDF Content: " + text[:250] + "...")
-            else:
-                st.warning("PDF text is scanned image. I will answer based on PDF name and your project details.")
-                st.write("Project Name from PDF: " + clean_name)
-            st.session_state.questions = [f"What is your project {clean_name} about?", "What technologies did you use?", "What was the hardest part?", "How will you improve it?"]
+            info = get_pdf_project_info()
+            st.session_state.proj_name = info["name"]
+            st.session_state.proj_cat = info["cat"]
+            st.session_state.built_with = info["tech"]
+            st.session_state.questions = [f"What did you build in {info['name']}?", f"What technologies did you use in {info['name']}?", "How does cart and wishlist work in your project?", "What was the hardest part?", "How will you improve it?"]
             if st.button("Start Interview from PDF"):
                 st.session_state.q_index = 0
                 st.session_state.feedback = ""
@@ -302,34 +315,22 @@ else:
         if msg in ["answer", "correct answer", "proper answer", "suggest answer", "get answer"] or "correct answer" in msg or "proper answer" in msg or "suggest answer" in msg:
             reply = f"Proper Answer for '{last_q}' : {proper}"
         elif "login" in msg:
-            reply = f"In {proj}, login means the user enters name, mail and password. We save it in session and URL, so on refresh the user will not be logged out. It is built with {bw}."
-            if pdf_info:
-                reply += f" From your PDF: {pdf_info}"
+            reply = f"In {proj}, login means the user enters name, mail and password. We save it in session and URL, so on refresh the user will not be logged out. It is built with {bw}. From your PDF project: {pdf_info}"
         elif "cart" in msg:
-            reply = f"In {proj}, cart means the user adds items to a list and can buy later. We store items in a list and show the total price. It is built with {bw}."
-            if pdf_info:
-                reply += f" From your PDF: {pdf_info}"
+            reply = f"In {proj}, cart means the user adds items to a list and can buy later. We store items in a list and show the total price. It is built with {bw}. From your PDF project: {pdf_info}"
         elif "wishlist" in msg:
-            reply = f"In {proj}, wishlist means the user saves items for later. Cart is for buying now, wishlist is for saving. It is built with {bw}."
-            if pdf_info:
-                reply += f" From your PDF: {pdf_info}"
+            reply = f"In {proj}, wishlist means the user saves items for later. Cart is for buying now, wishlist is for saving. It is built with {bw}. From your PDF project: {pdf_info}"
         elif "purpy" in msg:
-            reply = f"Purpy is a {cat} project built with {bw}. It has login, cart, wishlist and chat pages. The main technology is React."
+            reply = f"Purpy is a {cat} project built with {bw}. It has login, cart, wishlist and chat pages. The main technology is React. From your PDF project: {pdf_info}"
         elif "react" in msg or "technologies" in msg or "built" in msg or "javascript" in msg:
-            reply = f"The technologies used in {proj} are {bw}. For Purpy, the main technology is React with JavaScript. React is for UI and JavaScript is for logic."
-            if pdf_info:
-                reply += f" From your PDF: {pdf_info}"
+            reply = f"The technologies used in {proj} are {bw}. For Purpy, the main technology is React with JavaScript. React is for UI and JavaScript is for logic. From your PDF project: {pdf_info}"
         elif "hardest" in msg:
-            reply = f"The hardest part in {proj} was login session and cart logic. I solved it using React state and props."
-            if pdf_info:
-                reply += f" From your PDF: {pdf_info}"
+            reply = f"The hardest part in {proj} was login session and cart logic. I solved it using React state and props. From your PDF project: {pdf_info}"
         elif "improve" in msg:
-            reply = f"I will improve {proj} by adding payment gateway, search filter and database."
-            if pdf_info:
-                reply += f" From your PDF: {pdf_info}"
+            reply = f"I will improve {proj} by adding payment gateway, search filter and database. From your PDF project: {pdf_info}"
         elif "project" in msg:
             reply = f"Your project {proj} is a {cat} project built with {bw}. {proper}"
         else:
-            reply = f"Answer for '{user_msg}' : In {proj} ({cat}) built with {bw}, this is related to your project. Last question was '{last_q}'. Your answer was '{last_a}'. Proper answer is: {proper}"
+            reply = f"Answer for '{user_msg}' : In {proj} ({cat}) built with {bw}, this is related to your PDF project. Last question was '{last_q}'. Your answer was '{last_a}'. Proper answer is: {proper}"
         st.session_state.chat.append(("d", user_msg, reply))
         st.rerun()
