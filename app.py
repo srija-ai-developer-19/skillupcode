@@ -203,12 +203,20 @@ else:
                 st.success("Interview Started!")
     else:
         pdf = st.file_uploader("Upload PDF", type=["pdf"])
-        if pdf is not None:
+        if pdf is None:
+            if st.session_state.questions or st.session_state.history or st.session_state.pdf_text:
+                clear_all()
+                st.rerun()
+        else:
             pid = pdf.name + str(pdf.size)
             if st.session_state.pdf_id != pid:
                 text = read_pdf_strong(pdf)
                 st.session_state.pdf_text = text
                 st.session_state.pdf_id = pid
+                st.session_state.history = []
+                st.session_state.chat = []
+                st.session_state.q_index = 0
+                st.session_state.feedback = ""
             info = get_pdf_project_info()
             st.session_state.proj_name = info["name"]
             st.session_state.proj_cat = info["cat"]
