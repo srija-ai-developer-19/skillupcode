@@ -23,6 +23,8 @@ if "proj_name" not in st.session_state:
     st.session_state.proj_name = ""
 if "proj_cat" not in st.session_state:
     st.session_state.proj_cat = ""
+if "built_with" not in st.session_state:
+    st.session_state.built_with = "React"
 def speak(text):
     safe = text.replace("'", "")
     components.html(f"<script>window.speechSynthesis.speak(new SpeechSynthesisUtterance('{safe}'))</script>", height=0)
@@ -63,22 +65,26 @@ else:
     method = st.radio("Choose Method", ["Project Name", "Upload PDF"])
     if st.session_state.last_method and st.session_state.last_method != method:
         clear_all()
-        st.success("Method changed. Fresh start.")
     st.session_state.last_method = method
     proj = ""
     category = ""
+    built = "React"
     if method == "Project Name":
         proj = st.text_input("Project Name")
         if proj and proj.lower() == "purpy":
             category = st.selectbox("What is the category of Purpy?", ["Ecommerce", "Chat App", "Food Delivery", "Other"])
+            built = st.text_input("Built With", value="React")
+        else:
+            built = st.text_input("Built With (e.g. React, Python)", value="React")
         if st.button("Start Interview"):
             if not proj:
                 st.error("Enter project name")
             else:
                 st.session_state.proj_name = proj
                 st.session_state.proj_cat = category
+                st.session_state.built_with = built
                 if proj.lower() == "purpy" and category == "Ecommerce":
-                    st.session_state.questions = [f"What did you build in {proj}?", "What technologies did you use in Purpy?", "How does cart and wishlist work in your ecommerce?", "What was the hardest part in Purpy?", "How will you improve Purpy?"]
+                    st.session_state.questions = [f"What did you build in {proj}?", f"What technologies did you use in {proj}?", "How does cart and wishlist work in your ecommerce?", "What was the hardest part in Purpy?", "How will you improve Purpy?"]
                 elif proj.lower() == "purpy":
                     st.session_state.questions = [f"What did you build in {proj}?", "What technologies did you use?", "What was the hardest part?", "How will you improve it?"]
                 else:
@@ -92,6 +98,7 @@ else:
             st.success("PDF Uploaded!")
             st.session_state.proj_name = "PDF Project"
             st.session_state.proj_cat = "PDF"
+            st.session_state.built_with = "React"
             st.session_state.questions = ["What is your project about?", "What technologies did you use?", "What was the hardest part?", "How will you improve it?"]
             if st.button("Start Interview from PDF"):
                 st.session_state.q_index = 0
@@ -110,14 +117,15 @@ else:
             else:
                 low = ans.lower()
                 qlow = q.lower()
+                bw = st.session_state.built_with.lower()
                 score = 0
                 if "technologies" in qlow:
-                    if "python" in low or "streamlit" in low:
+                    if bw in low or "react" in low or "javascript" in low or "python" in low or "streamlit" in low:
                         score = 8
                     else:
                         score = 2
                 elif "what did you build" in qlow or "project about" in qlow:
-                    if "ecommerce" in low or "login" in low or "cart" in low or "wishlist" in low or "app" in low or "built" in low:
+                    if "ecommerce" in low or "login" in low or "cart" in low or "wishlist" in low or "app" in low or "built" in low or "react" in low:
                         score = 8 if len(ans.split()) >= 4 else 4
                     else:
                         score = 2
@@ -132,7 +140,7 @@ else:
                     else:
                         score = 3
                 elif "hardest" in qlow:
-                    if "hard" in low or "problem" in low or "issue" in low or "login" in low:
+                    if "hard" in low or "problem" in low or "issue" in low or "login" in low or "cart" in low:
                         score = 7
                     else:
                         score = 3
@@ -158,6 +166,10 @@ else:
     if st.session_state.feedback:
         st.success(st.session_state.feedback)
     st.subheader("History - Previous Questions")
+    if st.session_state.history:
+        if st.button("Clear History"):
+            st.session_state.history = []
+            st.rerun()
     for i, item in enumerate(st.session_state.history):
         st.write(f"{i+1}. Q: {item[0]}")
         st.write(f"Your Answer: {item[1]}")
@@ -183,10 +195,11 @@ else:
         last_a = st.session_state.history[-1][1] if st.session_state.history else "No answer yet"
         proj = st.session_state.proj_name if st.session_state.proj_name else "my project"
         cat = st.session_state.proj_cat if st.session_state.proj_cat else "General"
+        bw = st.session_state.built_with if st.session_state.built_with else "React"
         if "suggest answer" in msg or "get answer" in msg or "proper answer" in msg or "can i get" in msg:
-            reply = f"Proper Answer for '{last_q}' : I built {proj} using Python and Streamlit. It is a {cat} project. It has login, cart, wishlist and chat features. Users can login with mail, add items to cart, and save items to wishlist. My answer was: {last_a}."
+            reply = f"Proper Answer for '{last_q}' : I built {proj} using {bw}. It is a {cat} project. It has login, cart, wishlist and chat features. Users can login with mail, add items to cart, and save items to wishlist. My answer was: {last_a}."
         elif "correct" in msg or "score" in msg:
-            reply = f"For '{last_q}' : {st.session_state.feedback}. Proper Answer: In {proj}, I used Python and Streamlit. Example: User logs in, adds item to cart, and saves to wishlist."
+            reply = f"For '{last_q}' : {st.session_state.feedback}. Proper Answer: In {proj}, I used {bw}. Example: User logs in, adds item to cart, and saves to wishlist."
         elif "login" in msg:
             reply = f"In {proj}, login means user enters name, mail and password. We save it in session and URL, so refresh will not logout."
         elif "cart" in msg:
@@ -194,14 +207,12 @@ else:
         elif "wishlist" in msg:
             reply = f"In {proj}, wishlist means user saves items for later. It is different from cart. Cart is for buying now, wishlist is for saving."
         elif "purpy" in msg:
-            reply = f"Purpy is a {cat} project built with Python and Streamlit. It has login, cart, wishlist and chat pages."
-        elif "python" in msg:
-            reply = f"In {proj}, Python is used for logic, login check, and interview question logic. Streamlit is used for UI."
-        elif "technologies" in msg:
-            reply = f"Technologies used in {proj} are Python and Streamlit. Python for logic, Streamlit for UI."
+            reply = f"Purpy is a {cat} project built with {bw}. It has login, cart, wishlist and chat pages."
+        elif "react" in msg or "technologies" in msg or "built" in msg:
+            reply = f"Technologies used in {proj} are {bw}. For Purpy, main technology is React with JavaScript."
         elif "project" in msg:
-            reply = f"Your project {proj} is a {cat} project. Proper answer: What you built, How you built with Python and Streamlit, Why you built it. Last question: {last_q}. Your answer: {last_a}."
+            reply = f"Your project {proj} is a {cat} project built with {bw}. Proper answer: What you built, How you built with {bw}, Why you built it. Last question: {last_q}. Your answer: {last_a}."
         else:
-            reply = f"Answer for your doubt '{user_msg}' : In {proj} ({cat}), for question '{last_q}', your answer '{last_a}' is saved in History. Proper answer is to explain with Python, Streamlit, login, cart and wishlist example in English."
+            reply = f"Answer for your doubt '{user_msg}' : In {proj} ({cat}) built with {bw}, for question '{last_q}', your answer '{last_a}' is saved in History. Proper answer is to explain with {bw}, login, cart and wishlist example in English."
         st.session_state.chat.append(("d", user_msg, reply))
         st.rerun()
