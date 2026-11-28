@@ -49,29 +49,29 @@ if not st.session_state.logged_in:
     st.markdown('</div>', unsafe_allow_html=True)
 
     st.markdown('<div class="card">', unsafe_allow_html=True)
-    st.subheader("Create Account - Signup Cheyyi baabu")
+    st.subheader("Create Account - "Please Signup")
     name = st.text_input("Full Name - Peru")
     email = st.text_input("Email")
     password = st.text_input("Password", type="password")
     lang = st.selectbox("Language", ["Telugu + English", "English Only"])
     
-    if st.button("Create Account - Join Avvu"):
+    if st.button("Create Account -"Please Join"):
         if name and email and password:
             st.session_state.logged_in = True
             st.session_state.name = name
             st.rerun()
         else:
-            st.error("Anni fill cheyyi baabu!")
+            st.error("Please fill up all details!")
     st.markdown('</div>', unsafe_allow_html=True)
     
-    st.info("Already account unda baabu? Paina details fill chesi Create Account nokku baabu, appude login avuthav baabu.")
+    st.info("Already Do you have account? Please fill the above details and click login button.")
 
 # --- HOME PAGE - NUVVU PAMPINA IMAGE LAANE ---
 else:
     # Top Bar
     col1, col2 = st.columns([3,1])
     with col1:
-        st.markdown(f"### Namaste, {st.session_state.name} 🙏")
+        st.markdown(f"### Welcome, {st.session_state.name} 🙏")
         st.write("AI Coding Tutor")
     with col2:
         if st.button("Logout"):
