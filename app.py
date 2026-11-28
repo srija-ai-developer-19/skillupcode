@@ -76,11 +76,23 @@ else:
             st.write(f"AI: {item[1]}")
     user_msg = st.chat_input("Ask doubt here...")
     if user_msg:
-        if "python" in user_msg.lower():
+        msg = user_msg.lower()
+        last = st.session_state.feedback if st.session_state.feedback else "No answer submitted yet"
+        if "correct" in msg or "score" in msg or "above question" in msg:
+            reply = f"Yes, for your last answer: {last}"
+        elif "login" in msg:
+            reply = "Login page means user enters mail and password, we check in session_state."
+        elif "cart" in msg:
+            reply = "Cart means user adds items, we store in list and show total."
+        elif "wishlist" in msg:
+            reply = "Wishlist means user saves items for later, separate from cart."
+        elif "python" in msg:
             reply = "Python is used for logic and AI in this project."
-        elif "project" in user_msg.lower():
-            reply = "Explain your project in 3 points: what, how, why."
+        elif "project" in msg:
+            reply = "Explain your project in 3 points: what you built, how you built, why you built."
+        elif "interview" in msg:
+            reply = "Interview lo first project gurinchi, tarvatha hardest part gurinchi adugutharu."
         else:
-            reply = f"Good doubt about {user_msg}. Revise basics and give example."
+            reply = f"Your doubt: {user_msg}. Daniki answer: {last}"
         st.session_state.chat.append((user_msg, reply))
         st.rerun()
