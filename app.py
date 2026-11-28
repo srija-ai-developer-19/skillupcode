@@ -38,12 +38,27 @@ def clear_all():
     st.session_state.feedback = ""
     st.session_state.questions = []
     st.session_state.ans_key += 1
+def get_proper_answer(last_q, proj, cat, bw):
+    lq = last_q.lower()
+    if "technologies" in lq:
+        return f"I used {bw} to build {proj}. For Purpy, the main technology is React with JavaScript. React is used for UI pages like login, cart, wishlist and chat. JavaScript is used for button clicks and page changes."
+    elif "hardest" in lq:
+        return f"The hardest part in {proj} was login session and cart logic. After login, refresh chesina logout avuthundi. Cart lo item add chesina price correct ga ravaledu. I solved it using React state and props."
+    elif "improve" in lq:
+        return f"I will improve {proj} by adding payment gateway, order history, search filter and database. Database unte cart and wishlist permanently save avuthayi."
+    elif "cart" in lq:
+        return f"In {proj}, cart means user clicks Add to Cart and item goes to cart list. Cart page lo total price calculate chestamu. Buy button click chesina order place avuthundi."
+    elif "wishlist" in lq:
+        return f"In {proj}, wishlist means user saves item for later. Wishlist button click chesina item wishlist list lo save avuthundi. Cart nunchi vere, idi buy cheyadaniki kaadu."
+    elif "what did you build" in lq or "project about" in lq:
+        return f"I built {proj}. It is a {cat} project built with {bw}. It has login, cart, wishlist and chat features. User logs in with mail, adds items to cart, and saves items to wishlist."
+    else:
+        return f"In {proj}, I built it with {bw}. It is a {cat} project. Main features are login, cart and wishlist. I used {bw} for UI and logic."
 if st.session_state.page == "splash":
     st.title("🎤 VivaAI Mock Interviewer")
     st.subheader("Welcome to VivaAI")
     st.write("Practice your project interview here.")
-    st.write("Project Name and PDF rendu options untayi.")
-    st.write("Login page 15 seconds lo vasthundi...")
+    st.write("Choose Project Name or Upload PDF.")
     components.html("<div id='t' style='font-size:20px'>15</div><script>let s=15;let i=setInterval(()=>{s=s-1;document.getElementById('t').innerText=s;if(s<=0){clearInterval(i)}},1000)</script>", height=50)
     time.sleep(15)
     st.session_state.page = "login"
@@ -86,13 +101,14 @@ else:
     proj = ""
     category = ""
     built = "React"
+    tech_options = ["React", "Python", "React + Python", "Java", "Flutter", "HTML + CSS + JavaScript", "Other"]
     if method == "Project Name":
         proj = st.text_input("Project Name")
         if proj and proj.lower() == "purpy":
             category = st.selectbox("What is the category of Purpy?", ["Ecommerce", "Chat App", "Food Delivery", "Other"])
-            built = st.text_input("Built With", value="React")
+            built = st.selectbox("Built With", tech_options, index=0)
         else:
-            built = st.text_input("Built With (e.g. React, Python)", value="React")
+            built = st.selectbox("Built With", tech_options, index=0)
         if st.button("Start Interview"):
             if not proj:
                 st.error("Enter project name")
@@ -137,7 +153,7 @@ else:
                 bw = st.session_state.built_with.lower()
                 score = 0
                 if "technologies" in qlow:
-                    if bw in low or "react" in low or "javascript" in low or "python" in low or "streamlit" in low:
+                    if bw in low or "react" in low or "javascript" in low or "python" in low or "streamlit" in low or "java" in low or "flutter" in low:
                         score = 8
                     else:
                         score = 2
@@ -207,47 +223,31 @@ else:
         st.write("---")
     user_msg = st.chat_input("Ask doubt here...")
     if user_msg:
-        msg = user_msg.lower()
+        msg = user_msg.lower().strip()
         last_q = st.session_state.history[-1][0] if st.session_state.history else "No question yet"
-        last_a = st.session_state.history[-1][1] if st.session_state.history else "No answer yet"
         proj = st.session_state.proj_name if st.session_state.proj_name else "my project"
         cat = st.session_state.proj_cat if st.session_state.proj_cat else "General"
         bw = st.session_state.built_with if st.session_state.built_with else "React"
-        lq = last_q.lower()
-        if "suggest answer" in msg or "get answer" in msg or "proper answer" in msg or "can i get" in msg or "correct answer" in msg:
-            if "technologies" in lq:
-                reply = f"Proper Answer for '{last_q}' : I used {bw} to build {proj}. For Purpy, main technology is React with JavaScript. React is used for UI pages like login, cart, wishlist. JavaScript is used for button clicks and page changes."
-            elif "hardest" in lq:
-                reply = f"Proper Answer for '{last_q}' : The hardest part in {proj} was login and cart logic. Login lo session save avvaledu, refresh chesina logout avuthundi. Cart lo item add chesina price correct ga ravaledu. I solved it by using React state and props."
-            elif "improve" in lq:
-                reply = f"Proper Answer for '{last_q}' : I will improve {proj} by adding payment gateway, order history, and search filter. Also I will add database so cart and wishlist will save permanently."
-            elif "cart" in lq:
-                reply = f"Proper Answer for '{last_q}' : In {proj}, cart means user clicks Add to Cart, item will go to cart list. Cart page lo total price calculate chestamu. Buy button click chesina order place avuthundi."
-            elif "wishlist" in lq:
-                reply = f"Proper Answer for '{last_q}' : In {proj}, wishlist means user saves item for later. Wishlist button click chesina item wishlist list lo save avuthundi. Cart nunchi vere, idi buy cheyadaniki kaadu."
-            elif "what did you build" in lq or "project about" in lq:
-                reply = f"Proper Answer for '{last_q}' : I built {proj}. Idi {cat} project. Andulo login, cart, wishlist, chat features untayi. User mail tho login avuthadu, items cart lo add chestadu, nachinavi wishlist lo save chestadu."
-            else:
-                reply = f"Proper Answer for '{last_q}' : In {proj} built with {bw}, answer is to explain step by step. What you built, How you built with {bw}, Why you built it. Your answer was: {last_a}."
-        elif "correct" in msg or "score" in msg:
-            reply = f"For '{last_q}' : {st.session_state.feedback}. Correct answer kosam 'correct answer' ani adugu."
+        proper = get_proper_answer(last_q, proj, cat, bw)
+        if msg in ["answer", "correct answer", "proper answer", "suggest answer", "get answer"] or "correct answer" in msg or "proper answer" in msg or "suggest answer" in msg:
+            reply = f"Proper Answer for '{last_q}' : {proper}"
         elif "login" in msg:
-            reply = f"In {proj}, login means user enters name, mail and password. We save it in session and URL, so refresh will not logout."
+            reply = f"In {proj}, login means user enters name, mail and password. We save it in session and URL, so refresh will not logout. It is built with {bw}."
         elif "cart" in msg:
-            reply = f"In {proj} ecommerce, cart means user adds items to a list and can buy later. We store items in a list and show total price."
+            reply = f"In {proj}, cart means user adds items to a list and can buy later. We store items in a list and show total price. Built with {bw}."
         elif "wishlist" in msg:
-            reply = f"In {proj}, wishlist means user saves items for later. It is different from cart. Cart is for buying now, wishlist is for saving."
+            reply = f"In {proj}, wishlist means user saves items for later. Cart is for buying now, wishlist is for saving. Built with {bw}."
         elif "purpy" in msg:
-            reply = f"Purpy is a {cat} project built with {bw}. It has login, cart, wishlist and chat pages."
+            reply = f"Purpy is a {cat} project built with {bw}. It has login, cart, wishlist and chat pages. Main technology is React."
         elif "react" in msg or "technologies" in msg or "built" in msg or "javascript" in msg:
             reply = f"Technologies used in {proj} are {bw}. For Purpy, main technology is React with JavaScript. React for UI, JavaScript for logic."
-        elif "project" in msg:
-            reply = f"Your project {proj} is a {cat} project built with {bw}. Proper answer: What you built, How you built with {bw}, Why you built it. Last question: {last_q}. Your answer: {last_a}."
-        elif "hardest" in msg or "hard" in msg:
-            reply = f"In {proj}, hardest part is login session and cart price logic. React state tho solve chesa."
+        elif "hardest" in msg:
+            reply = f"The hardest part in {proj} was login session and cart logic. I solved it using React state and props."
         elif "improve" in msg:
-            reply = f"In {proj}, I will improve by adding payment, search, and database."
+            reply = f"I will improve {proj} by adding payment gateway, search filter and database."
+        elif "project" in msg:
+            reply = f"Your project {proj} is a {cat} project built with {bw}. {proper}"
         else:
-            reply = f"Answer for '{user_msg}' : In {proj} ({cat}) built with {bw}, daaniki related ga cheppalante, idi {bw} tho build chesina project. Andulo login, cart, wishlist untayi. Last question '{last_q}' ki mee answer '{last_a}'. Vere doubt unte project name tho kalipi adugu, daniki related ga answer istha."
+            reply = f"Answer for '{user_msg}' : In {proj} ({cat}) built with {bw}, this is related to your project. Last question was '{last_q}'. Proper answer is: {proper}"
         st.session_state.chat.append(("d", user_msg, reply))
         st.rerun()
